@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Phone number" />
+
+        <EditText
+            android:id="@+id/phoneNumber"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:inputType="phone" />
+
+        <EditText
+            android:id="@+id/maximumAttempts"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Maximum attempts"
+            android:inputType="number"
+            android:text="3" />
+
+        <TextView
+            android:id="@+id/status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingVertical="16dp" />
+
+        <Button
+            android:id="@+id/startCalling"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Start calling" />
+
+        <Button
+            android:id="@+id/stopCalling"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Stop retries" />
+
+        <Button
+            android:id="@+id/answerCall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Answer" />
+
+        <Button
+            android:id="@+id/hangUp"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Hang up" />
+
+    </LinearLayout>
+</ScrollView>
