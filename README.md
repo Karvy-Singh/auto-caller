@@ -110,5 +110,3 @@ yes | sudo env JAVA_HOME=/usr/lib/jvm/java-17-openjdk \
 adb logcat -v time AndroidRuntime:E Telecom:E '*:S'
 ```
 
-
->>>>>>> 9f8143f (init: basic working str)
