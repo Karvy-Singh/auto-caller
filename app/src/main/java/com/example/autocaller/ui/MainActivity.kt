@@ -55,7 +55,10 @@ class MainActivity : Activity() {
         hangUpButton = findViewById(R.id.hangUp)
         stopButton = findViewById(R.id.stopCalling)
 
-        numberInput.setText(intent.data?.schemeSpecificPart.orEmpty())
+        val requestedNumber = intent.data?.schemeSpecificPart
+        val lastNumber = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .getString(KEY_LAST_NUMBER, "")
+        numberInput.setText(requestedNumber ?: lastNumber)
         findViewById<Button>(R.id.startCalling).setOnClickListener { prepareAndStart() }
         stopButton.setOnClickListener { AutoCallController.stop() }
         answerButton.setOnClickListener { AutoCallController.answer() }
@@ -110,6 +113,10 @@ class MainActivity : Activity() {
             return
         }
 
+        getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+            .edit()
+            .putString(KEY_LAST_NUMBER, number)
+            .apply()
         AutoCallController.start(applicationContext, number, attempts)
     }
 
@@ -195,6 +202,8 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        private const val PREFERENCES_NAME = "auto_caller"
+        private const val KEY_LAST_NUMBER = "last_number"
         private const val REQUEST_DIALER_ROLE = 1
         private const val REQUEST_CALL_PERMISSION = 2
     }
