@@ -6,17 +6,39 @@ import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.telephony.TelephonyManager
+import android.view.View
+import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import com.example.autocaller.R
 import com.example.autocaller.calling.AutoCallController
+import java.util.Locale
 
 class MainActivity : Activity() {
     private lateinit var numberInput: EditText
     private lateinit var attemptsInput: EditText
-    private lateinit var statusText: TextView
+    private lateinit var requirementsStatus: TextView
+    private lateinit var callState: TextView
+    private lateinit var currentNumber: TextView
+    private lateinit var callTimer: TextView
+    private lateinit var attemptProgress: TextView
+    private lateinit var answerButton: Button
+    private lateinit var hangUpButton: Button
+    private lateinit var stopButton: Button
+
+    private val timerHandler = Handler(Looper.getMainLooper())
+    private var latestState = AutoCallController.UiState()
+    private val timerTick = object : Runnable {
+        override fun run() {
+            updateTimer()
+            timerHandler.postDelayed(this, 1_000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,24 +46,45 @@ class MainActivity : Activity() {
 
         numberInput = findViewById(R.id.phoneNumber)
         attemptsInput = findViewById(R.id.maximumAttempts)
-        statusText = findViewById(R.id.status)
-        numberInput.setText(intent.data?.schemeSpecificPart.orEmpty())
+        requirementsStatus = findViewById(R.id.requirementsStatus)
+        callState = findViewById(R.id.callState)
+        currentNumber = findViewById(R.id.currentNumber)
+        callTimer = findViewById(R.id.callTimer)
+        attemptProgress = findViewById(R.id.attemptProgress)
+        answerButton = findViewById(R.id.answerCall)
+        hangUpButton = findViewById(R.id.hangUp)
+        stopButton = findViewById(R.id.stopCalling)
 
-        findViewById<TextView>(R.id.startCalling).setOnClickListener { prepareAndStart() }
-        findViewById<TextView>(R.id.stopCalling).setOnClickListener { AutoCallController.stop() }
-        findViewById<TextView>(R.id.answerCall).setOnClickListener { AutoCallController.answer() }
-        findViewById<TextView>(R.id.hangUp).setOnClickListener { AutoCallController.hangUp() }
+        numberInput.setText(intent.data?.schemeSpecificPart.orEmpty())
+        findViewById<Button>(R.id.startCalling).setOnClickListener { prepareAndStart() }
+        stopButton.setOnClickListener { AutoCallController.stop() }
+        answerButton.setOnClickListener { AutoCallController.answer() }
+        hangUpButton.setOnClickListener { AutoCallController.hangUp() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.data?.schemeSpecificPart?.let(numberInput::setText)
     }
 
     override fun onResume() {
         super.onResume()
-        updateStatus()
+        updateRequirements()
+        AutoCallController.setListener(::renderCallState)
+        timerHandler.post(timerTick)
+    }
+
+    override fun onPause() {
+        AutoCallController.setListener(null)
+        timerHandler.removeCallbacks(timerTick)
+        super.onPause()
     }
 
     private fun prepareAndStart() {
         val roleManager = getSystemService(RoleManager::class.java)
         if (!roleManager.isRoleHeld(RoleManager.ROLE_DIALER)) {
-            statusText.text = "Select Auto Caller as the default phone app"
+            requirementsStatus.text = "Default phone access required"
             startActivityForResult(
                 roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER),
                 REQUEST_DIALER_ROLE
@@ -55,8 +98,8 @@ class MainActivity : Activity() {
         }
 
         val number = numberInput.text.toString().trim()
-        val attempts = attemptsInput.text.toString().toIntOrNull()?.coerceIn(1, 10)
-        if (number.isEmpty() || attempts == null) {
+        val attempts = attemptsInput.text.toString().toIntOrNull()
+        if (number.isEmpty() || attempts == null || attempts !in 1..10) {
             Toast.makeText(this, "Enter a number and 1-10 attempts", Toast.LENGTH_SHORT).show()
             return
         }
@@ -93,13 +136,62 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun updateStatus() {
+    private fun updateRequirements() {
         val roleManager = getSystemService(RoleManager::class.java)
         val hasRole = roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
         val hasPermission = checkSelfPermission(Manifest.permission.CALL_PHONE) ==
             PackageManager.PERMISSION_GRANTED
-        statusText.text = "Default phone app: ${if (hasRole) "yes" else "no"}\n" +
-            "Phone permission: ${if (hasPermission) "yes" else "no"}"
+        requirementsStatus.text = when {
+            hasRole && hasPermission -> "Ready to place calls"
+            !hasRole -> "Default phone access required"
+            else -> "Phone permission required"
+        }
+    }
+
+    private fun renderCallState(state: AutoCallController.UiState) {
+        latestState = state
+        currentNumber.text = state.number
+        callState.text = when (state.phase) {
+            AutoCallController.Phase.IDLE -> "READY"
+            AutoCallController.Phase.DIALING -> "CALLING"
+            AutoCallController.Phase.RINGING -> "INCOMING CALL"
+            AutoCallController.Phase.CONNECTED -> "CONNECTED"
+            AutoCallController.Phase.ON_HOLD -> "ON HOLD"
+            AutoCallController.Phase.RETRY_WAIT -> "RETRYING IN 5 SECONDS"
+            AutoCallController.Phase.ENDED -> "CALL ENDED"
+            AutoCallController.Phase.STOPPED -> "RETRIES STOPPED"
+        }
+        attemptProgress.text = if (state.maximumAttempts > 0) {
+            "Attempt ${state.currentAttempt} of ${state.maximumAttempts}"
+        } else {
+            "No retry sequence running"
+        }
+
+        answerButton.visibility = if (state.phase == AutoCallController.Phase.RINGING) View.VISIBLE else View.GONE
+        hangUpButton.isEnabled = state.hasCall
+        hangUpButton.alpha = if (state.hasCall) 1f else 0.45f
+        stopButton.isEnabled = state.retriesActive
+        stopButton.alpha = if (state.retriesActive) 1f else 0.45f
+        updateTimer()
+    }
+
+    private fun updateTimer() {
+        val startedAt = latestState.connectedAt
+        if (startedAt == null) {
+            callTimer.text = "00:00"
+            return
+        }
+
+        val finishedAt = latestState.endedAt ?: SystemClock.elapsedRealtime()
+        val totalSeconds = ((finishedAt - startedAt).coerceAtLeast(0L)) / 1_000L
+        val hours = totalSeconds / 3_600L
+        val minutes = (totalSeconds % 3_600L) / 60L
+        val seconds = totalSeconds % 60L
+        callTimer.text = if (hours > 0) {
+            String.format(Locale.US, "%02d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%02d:%02d", minutes, seconds)
+        }
     }
 
     companion object {

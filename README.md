@@ -12,9 +12,10 @@ The app waits five seconds after an unanswered call before trying again. Attempt
 
 | File | Purpose |
 | --- | --- |
-| [`MainActivity.kt`](app/src/main/java/com/example/autocaller/MainActivity.kt) | User interface, default-dialer request, phone permission, input validation, and call controls |
-| [`AutoCallController.kt`](app/src/main/java/com/example/autocaller/AutoCallController.kt) | Call placement, retry counter, retry delay, answer, hang-up, and stop actions |
-| [`AutoCallService.kt`](app/src/main/java/com/example/autocaller/AutoCallService.kt) | Receives Android call-state events and detects answered or disconnected calls |
+| [`MainActivity.kt`](app/src/main/java/com/example/autocaller/ui/MainActivity.kt) | Dashboard rendering, live timer, default-dialer request, permissions, input validation, and controls |
+| [`AutoCallController.kt`](app/src/main/java/com/example/autocaller/calling/AutoCallController.kt) | Observable call state, call placement, retry counter, timing data, and call actions |
+| [`AutoCallService.kt`](app/src/main/java/com/example/autocaller/calling/AutoCallService.kt) | Receives Android call-state events and reports them to the controller |
+| [`activity_main.xml`](app/src/main/res/layout/activity_main.xml) | Responsive call-monitor and sequence form layout |
 | [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml) | Declares call permission, dial intents, and the `InCallService` required for the default phone role |
 | [`app/build.gradle.kts`](app/build.gradle.kts) | Android SDK, application ID, and Java/Kotlin build configuration |
 | [`styles.xml`](app/src/main/res/values/styles.xml) | Application theme |
@@ -73,6 +74,7 @@ Launch it from the phone's app drawer or through ADB:
 adb shell monkey -p com.example.autocaller \
   -c android.intent.category.LAUNCHER 1
 ```
+
 When a call reaches Android's `Call.STATE_ACTIVE` state, it is treated as answered and no further calls are made. If it disconnects before becoming active, another attempt starts after five seconds.
 
 ## Troubleshooting
@@ -91,7 +93,7 @@ Then reopen **Settings -> Apps -> Default apps -> Phone app**.
 
 ### Nothing happens after pressing Start calling
 
-Check the status shown in the app. Both the default-phone role and Phone permission must say `yes`. Some Oppo/OnePlus builds do not allow ADB to grant these privileges, so approve them through the phone UI.
+Check the readiness chip shown near the top of the app. It must say **Ready to place calls**. Some Oppo/OnePlus builds do not allow ADB to grant these privileges, so approve them through the phone UI.
 
 ### ADB reports unauthorized
 
@@ -109,4 +111,3 @@ yes | sudo env JAVA_HOME=/usr/lib/jvm/java-17-openjdk \
 ```bash
 adb logcat -v time AndroidRuntime:E Telecom:E '*:S'
 ```
-

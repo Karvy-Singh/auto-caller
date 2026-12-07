@@ -19,6 +19,7 @@ class AutoCallService : InCallService() {
 
         call.registerCallback(object : Call.Callback() {
             override fun onStateChanged(changedCall: Call, state: Int) {
+                AutoCallController.onCallStateChanged(changedCall, state)
                 if (state == Call.STATE_ACTIVE) answered = true
                 if (state == Call.STATE_DISCONNECTED && !finished) {
                     finished = true

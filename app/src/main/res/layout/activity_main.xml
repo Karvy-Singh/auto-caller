@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:fillViewport="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -12,51 +13,115 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Phone number" />
+            android:text="Auto Caller"
+            android:textAppearance="?android:attr/textAppearanceLarge" />
+
+        <TextView
+            android:id="@+id/requirementsStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Checking permissions"
+            android:textAppearance="?android:attr/textAppearanceSmall" />
+
+        <TextView
+            android:id="@+id/callState"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:gravity="center"
+            android:text="READY"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
+
+        <TextView
+            android:id="@+id/currentNumber"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:ellipsize="middle"
+            android:gravity="center"
+            android:maxLines="1"
+            android:text="No active call"
+            android:textAppearance="?android:attr/textAppearanceLarge" />
+
+        <TextView
+            android:id="@+id/callTimer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:fontFamily="monospace"
+            android:gravity="center"
+            android:text="00:00"
+            android:textSize="40sp" />
+
+        <TextView
+            android:id="@+id/attemptProgress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="center"
+            android:text="No retry sequence running"
+            android:textAppearance="?android:attr/textAppearanceSmall" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/answerCall"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Answer"
+                android:visibility="gone" />
+
+            <Button
+                android:id="@+id/hangUp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="End call" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="32dp"
+            android:text="New call sequence"
+            android:textAppearance="?android:attr/textAppearanceMedium" />
 
         <EditText
             android:id="@+id/phoneNumber"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:inputType="phone" />
+            android:layout_marginTop="8dp"
+            android:hint="Phone number"
+            android:inputType="phone"
+            android:singleLine="true" />
 
         <EditText
             android:id="@+id/maximumAttempts"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:hint="Maximum attempts"
+            android:hint="Maximum attempts (1-10)"
             android:inputType="number"
+            android:maxLength="2"
+            android:singleLine="true"
             android:text="3" />
-
-        <TextView
-            android:id="@+id/status"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:paddingVertical="16dp" />
 
         <Button
             android:id="@+id/startCalling"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
             android:text="Start calling" />
 
         <Button
             android:id="@+id/stopCalling"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Stop retries" />
-
-        <Button
-            android:id="@+id/answerCall"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Answer" />
-
-        <Button
-            android:id="@+id/hangUp"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Hang up" />
-
+            android:text="Stop pending retries" />
     </LinearLayout>
 </ScrollView>
