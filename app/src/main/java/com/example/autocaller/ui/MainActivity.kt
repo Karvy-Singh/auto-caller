@@ -35,6 +35,8 @@ class MainActivity : Activity() {
     private lateinit var callTimer: TextView
     private lateinit var attemptProgress: TextView
     private lateinit var answerButton: Button
+    private lateinit var muteButton: Button
+    private lateinit var speakerButton: Button
     private lateinit var hangUpButton: Button
     private lateinit var stopButton: Button
 
@@ -60,6 +62,8 @@ class MainActivity : Activity() {
         callTimer = findViewById(R.id.callTimer)
         attemptProgress = findViewById(R.id.attemptProgress)
         answerButton = findViewById(R.id.answerCall)
+        muteButton = findViewById(R.id.muteCall)
+        speakerButton = findViewById(R.id.speakerCall)
         hangUpButton = findViewById(R.id.hangUp)
         stopButton = findViewById(R.id.stopCalling)
 
@@ -73,6 +77,8 @@ class MainActivity : Activity() {
         findViewById<Button>(R.id.startCalling).setOnClickListener { prepareAndStart() }
         stopButton.setOnClickListener { AutoCallController.stop() }
         answerButton.setOnClickListener { AutoCallController.answer() }
+        muteButton.setOnClickListener { AutoCallController.toggleMute() }
+        speakerButton.setOnClickListener { AutoCallController.toggleSpeaker() }
         hangUpButton.setOnClickListener { AutoCallController.hangUp() }
     }
 
@@ -224,6 +230,12 @@ class MainActivity : Activity() {
         }
 
         answerButton.visibility = if (state.phase == AutoCallController.Phase.RINGING) View.VISIBLE else View.GONE
+        muteButton.isEnabled = state.hasCall
+        muteButton.isSelected = state.isMuted
+        muteButton.alpha = if (state.hasCall) 1f else 0.45f
+        speakerButton.isEnabled = state.hasCall
+        speakerButton.isSelected = state.isSpeakerOn
+        speakerButton.alpha = if (state.hasCall) 1f else 0.45f
         hangUpButton.isEnabled = state.hasCall
         hangUpButton.alpha = if (state.hasCall) 1f else 0.45f
         stopButton.isEnabled = state.retriesActive

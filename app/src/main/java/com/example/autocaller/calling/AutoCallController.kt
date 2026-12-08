@@ -27,8 +27,15 @@ object AutoCallController {
         val connectedAt: Long? = null,
         val endedAt: Long? = null,
         val hasCall: Boolean = false,
-        val retriesActive: Boolean = false
+        val retriesActive: Boolean = false,
+        val isMuted: Boolean = false,
+        val isSpeakerOn: Boolean = false
     )
+
+    interface AudioControl {
+        fun changeMuteState(muted: Boolean)
+        fun changeSpeakerState(speakerOn: Boolean)
+    }
 
     private val handler = Handler(Looper.getMainLooper())
     private var appContext: Context? = null
@@ -43,6 +50,9 @@ object AutoCallController {
     private var phase = Phase.IDLE
     private var connectedAt: Long? = null
     private var endedAt: Long? = null
+    private var isMuted = false
+    private var isSpeakerOn = false
+    private var audioControl: AudioControl? = null
     private var listener: ((UiState) -> Unit)? = null
 
     fun start(
@@ -109,8 +119,24 @@ object AutoCallController {
     fun releaseCall(call: Call) {
         if (currentCall == call) {
             currentCall = null
+            isMuted = false
+            isSpeakerOn = false
             publishState()
         }
+    }
+
+    fun attachAudioControl(control: AudioControl) {
+        audioControl = control
+    }
+
+    fun detachAudioControl(control: AudioControl) {
+        if (audioControl == control) audioControl = null
+    }
+
+    fun updateAudioState(muted: Boolean, speakerOn: Boolean) {
+        isMuted = muted
+        isSpeakerOn = speakerOn
+        publishState()
     }
 
     fun setListener(value: ((UiState) -> Unit)?) {
@@ -124,6 +150,14 @@ object AutoCallController {
 
     fun hangUp() {
         currentCall?.disconnect()
+    }
+
+    fun toggleMute() {
+        if (currentCall != null) audioControl?.changeMuteState(!isMuted)
+    }
+
+    fun toggleSpeaker() {
+        if (currentCall != null) audioControl?.changeSpeakerState(!isSpeakerOn)
     }
 
     @Suppress("DEPRECATION")
@@ -176,7 +210,9 @@ object AutoCallController {
         connectedAt = connectedAt,
         endedAt = endedAt,
         hasCall = currentCall != null,
-        retriesActive = retriesActive
+        retriesActive = retriesActive,
+        isMuted = isMuted,
+        isSpeakerOn = isSpeakerOn
     )
 
     private fun publishState() {
