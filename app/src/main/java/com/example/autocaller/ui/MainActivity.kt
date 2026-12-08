@@ -5,14 +5,20 @@ import android.app.Activity
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.telecom.PhoneAccount
+import android.telecom.PhoneAccountHandle
+import android.telecom.TelecomManager
+import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import com.example.autocaller.R
@@ -22,6 +28,7 @@ import java.util.Locale
 class MainActivity : Activity() {
     private lateinit var numberInput: EditText
     private lateinit var attemptsInput: EditText
+    private lateinit var simSelection: RadioGroup
     private lateinit var requirementsStatus: TextView
     private lateinit var callState: TextView
     private lateinit var currentNumber: TextView
@@ -46,6 +53,7 @@ class MainActivity : Activity() {
 
         numberInput = findViewById(R.id.phoneNumber)
         attemptsInput = findViewById(R.id.maximumAttempts)
+        simSelection = findViewById(R.id.simSelection)
         requirementsStatus = findViewById(R.id.requirementsStatus)
         callState = findViewById(R.id.callState)
         currentNumber = findViewById(R.id.currentNumber)
@@ -56,9 +64,12 @@ class MainActivity : Activity() {
         stopButton = findViewById(R.id.stopCalling)
 
         val requestedNumber = intent.data?.schemeSpecificPart
-        val lastNumber = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
-            .getString(KEY_LAST_NUMBER, "")
+        val preferences = getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
+        val lastNumber = preferences.getString(KEY_LAST_NUMBER, "")
         numberInput.setText(requestedNumber ?: lastNumber)
+        simSelection.check(
+            if (preferences.getInt(KEY_LAST_SIM_SLOT, 0) == 1) R.id.sim2 else R.id.sim1
+        )
         findViewById<Button>(R.id.startCalling).setOnClickListener { prepareAndStart() }
         stopButton.setOnClickListener { AutoCallController.stop() }
         answerButton.setOnClickListener { AutoCallController.answer() }
@@ -95,8 +106,11 @@ class MainActivity : Activity() {
             return
         }
 
-        if (checkSelfPermission(Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.CALL_PHONE), REQUEST_CALL_PERMISSION)
+        val missingPermissions = REQUIRED_PERMISSIONS.filter {
+            checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missingPermissions.isNotEmpty()) {
+            requestPermissions(missingPermissions.toTypedArray(), REQUEST_CALL_PERMISSION)
             return
         }
 
@@ -113,11 +127,19 @@ class MainActivity : Activity() {
             return
         }
 
+        val simSlot = if (simSelection.checkedRadioButtonId == R.id.sim2) 1 else 0
+        val phoneAccount = phoneAccountForSimSlot(simSlot)
+        if (phoneAccount == null) {
+            Toast.makeText(this, "SIM ${simSlot + 1} is not available for calls", Toast.LENGTH_LONG).show()
+            return
+        }
+
         getSharedPreferences(PREFERENCES_NAME, MODE_PRIVATE)
             .edit()
             .putString(KEY_LAST_NUMBER, number)
+            .putInt(KEY_LAST_SIM_SLOT, simSlot)
             .apply()
-        AutoCallController.start(applicationContext, number, attempts)
+        AutoCallController.start(applicationContext, number, attempts, phoneAccount)
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -135,7 +157,8 @@ class MainActivity : Activity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQUEST_CALL_PERMISSION &&
-            grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            grantResults.isNotEmpty() &&
+            grantResults.all { it == PackageManager.PERMISSION_GRANTED }
         ) {
             prepareAndStart()
         } else if (requestCode == REQUEST_CALL_PERMISSION) {
@@ -147,11 +170,37 @@ class MainActivity : Activity() {
         val roleManager = getSystemService(RoleManager::class.java)
         val hasRole = roleManager.isRoleHeld(RoleManager.ROLE_DIALER)
         val hasPermission = checkSelfPermission(Manifest.permission.CALL_PHONE) ==
+            PackageManager.PERMISSION_GRANTED &&
+            checkSelfPermission(Manifest.permission.READ_PHONE_STATE) ==
             PackageManager.PERMISSION_GRANTED
         requirementsStatus.text = when {
             hasRole && hasPermission -> "Ready to place calls"
             !hasRole -> "Default phone access required"
             else -> "Phone permission required"
+        }
+    }
+
+    private fun phoneAccountForSimSlot(simSlot: Int): PhoneAccountHandle? {
+        if (checkSelfPermission(Manifest.permission.READ_PHONE_STATE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return null
+        }
+
+        val telecomManager = getSystemService(TelecomManager::class.java)
+        val simAccounts = telecomManager.callCapablePhoneAccounts.filter { handle ->
+            telecomManager.getPhoneAccount(handle)
+                ?.hasCapabilities(PhoneAccount.CAPABILITY_SIM_SUBSCRIPTION) == true
+        }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return simAccounts.getOrNull(simSlot)
+        }
+
+        val telephonyManager = getSystemService(TelephonyManager::class.java)
+        return simAccounts.firstOrNull { handle ->
+            val subscriptionId = telephonyManager.getSubscriptionId(handle)
+            SubscriptionManager.getSlotIndex(subscriptionId) == simSlot
         }
     }
 
@@ -204,7 +253,12 @@ class MainActivity : Activity() {
     companion object {
         private const val PREFERENCES_NAME = "auto_caller"
         private const val KEY_LAST_NUMBER = "last_number"
+        private const val KEY_LAST_SIM_SLOT = "last_sim_slot"
         private const val REQUEST_DIALER_ROLE = 1
         private const val REQUEST_CALL_PERMISSION = 2
+        private val REQUIRED_PERMISSIONS = arrayOf(
+            Manifest.permission.CALL_PHONE,
+            Manifest.permission.READ_PHONE_STATE
+        )
     }
 }

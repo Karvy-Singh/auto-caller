@@ -6,7 +6,7 @@ Auto Caller is a minimal Kotlin Android app that repeatedly calls one phone numb
 - The configured maximum number of attempts is reached.
 - The user presses **Stop**.
 
-The app waits five seconds after an unanswered call before trying again. Attempts are limited to 10, and emergency numbers are blocked.
+The app waits five seconds after an unanswered call before trying again. The user can choose SIM 1 or SIM 2, and that SIM is used for the first call and every retry. Attempts are limited to 10, and emergency numbers are blocked.
 
 ## Main Code Files
 
@@ -23,7 +23,7 @@ The app waits five seconds after an unanswered call before trying again. Attempt
 ## Requirements
 
 - A physical phone running Android 10 or newer
-- A SIM and carrier that support normal phone calls
+- One or two SIMs and a carrier that supports normal phone calls
 - USB debugging enabled on the phone
 - Android SDK Platform 35 and Build Tools 34
 - JDK 17

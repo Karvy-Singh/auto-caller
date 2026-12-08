@@ -4,10 +4,12 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.telecom.Call
+import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telecom.VideoProfile
 import android.telephony.PhoneNumberUtils
@@ -36,13 +38,19 @@ object AutoCallController {
     private var maximumAttempts = 0
     private var currentAttempt = 0
     private var retriesActive = false
+    private var phoneAccount: PhoneAccountHandle? = null
     private var currentCall: Call? = null
     private var phase = Phase.IDLE
     private var connectedAt: Long? = null
     private var endedAt: Long? = null
     private var listener: ((UiState) -> Unit)? = null
 
-    fun start(context: Context, phoneNumber: String, maxAttempts: Int) {
+    fun start(
+        context: Context,
+        phoneNumber: String,
+        maxAttempts: Int,
+        selectedPhoneAccount: PhoneAccountHandle
+    ) {
         handler.removeCallbacksAndMessages(null)
         appContext = context.applicationContext
         targetNumber = phoneNumber
@@ -51,6 +59,7 @@ object AutoCallController {
         maximumAttempts = maxAttempts
         currentAttempt = 0
         retriesActive = true
+        phoneAccount = selectedPhoneAccount
         connectedAt = null
         endedAt = null
         placeNextCall()
@@ -153,7 +162,10 @@ object AutoCallController {
         publishState()
 
         val telecomManager = context.getSystemService(TelecomManager::class.java)
-        telecomManager.placeCall(Uri.fromParts("tel", targetNumber, null), null)
+        val extras = Bundle().apply {
+            putParcelable(TelecomManager.EXTRA_PHONE_ACCOUNT_HANDLE, phoneAccount)
+        }
+        telecomManager.placeCall(Uri.fromParts("tel", targetNumber, null), extras)
     }
 
     private fun snapshot() = UiState(
